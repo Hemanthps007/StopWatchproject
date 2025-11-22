@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Stopwatch</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #1e293b, #7c3aed, #1e293b);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 30px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 400px;
+            width: 90%;
+        }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .display {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 30px;
+        }
+        .time {
+            font-size: 60px;
+            font-family: monospace;
+            font-weight: bold;
+            color: white;
+            text-align: center;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .start-btn { background: #22c55e; }
+        .pause-btn { background: #f97316; }
+        .lap-btn { background: #3b82f6; }
+        .reset-btn { background: #ef4444; flex: 0 0 auto; padding: 15px 20px; }
+        .laps {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 20px;
+            padding: 20px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        .laps h2 {
+            color: white;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        .lap-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            color: white;
+        }
+        .fastest { background: rgba(34, 197, 94, 0.3); border: 1px solid rgba(34, 197, 94, 0.5); }
+        .slowest { background: rgba(239, 68, 68, 0.3); border: 1px solid rgba(239, 68, 68, 0.5); }
+        .lap-times {
+            text-align: right;
+        }
+        .lap-interval {
+            font-family: monospace;
+            font-weight: bold;
+        }
+        .lap-total {
+            font-family: monospace;
+            font-size: 12px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Stopwatch</h1>
+        
+        <div class="display">
+            <div class="time" id="display">00:00.00</div>
+        </div>
+
+        <div class="controls">
+            <button id="startBtn" class="start-btn" onclick="startPause()">Start</button>
+            <button id="lapBtn" class="lap-btn" onclick="addLap()" disabled>Lap</button>
+            <button class="reset-btn" onclick="reset()">Reset</button>
+        </div>
+
+        <div id="lapsContainer" style="display: none;">
+            <div class="laps">
+                <h2>Lap Times</h2>
+                <div id="lapsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let time = 0;
+        let isRunning = false;
+        let interval = null;
+        let laps = [];
+
+        function formatTime(ms) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            const centiseconds = Math.floor((ms % 1000) / 10);
+            
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centiseconds).padStart(2, '0')}`;
+        }
+
+        function updateDisplay() {
+            document.getElementById('display').textContent = formatTime(time);
+        }
+
+        function startPause() {
+            const btn = document.getElementById('startBtn');
+            const lapBtn = document.getElementById('lapBtn');
+            
+            if (isRunning) {
+                clearInterval(interval);
+                btn.textContent = 'Start';
+                btn.className = 'start-btn';
+                isRunning = false;
+            } else {
+                interval = setInterval(() => {
+                    time += 10;
+                    updateDisplay();
+                }, 10);
+                btn.textContent = 'Pause';
+                btn.className = 'pause-btn';
+                isRunning = true;
+                lapBtn.disabled = false;
+            }
+        }
+
+        function reset() {
+            clearInterval(interval);
+            time = 0;
+            isRunning = false;
+            laps = [];
+            updateDisplay();
+            document.getElementById('startBtn').textContent = 'Start';
+            document.getElementById('startBtn').className = 'start-btn';
+            document.getElementById('lapBtn').disabled = true;
+            document.getElementById('lapsContainer').style.display = 'none';
+        }
+
+        function addLap() {
+            if (time > 0) {
+                const lapTime = time;
+                const lapInterval = laps.length > 0 ? lapTime - laps[0].time : lapTime;
+                laps.unshift({ time: lapTime, interval: lapInterval });
+                displayLaps();
+            }
+        }
+
+        function displayLaps() {
+            const container = document.getElementById('lapsContainer');
+            const list = document.getElementById('lapsList');
+            container.style.display = 'block';
+            
+            let fastest = Infinity, slowest = 0;
+            if (laps.length > 1) {
+                laps.forEach(lap => {
+                    if (lap.interval < fastest) fastest = lap.interval;
+                    if (lap.interval > slowest) slowest = lap.interval;
+                });
+            }
+            
+            list.innerHTML = laps.map((lap, index) => {
+                let className = 'lap-item';
+                if (laps.length > 1) {
+                    if (lap.interval === fastest) className += ' fastest';
+                    if (lap.interval === slowest) className += ' slowest';
+                }
+                
+                return `
+                    <div class="${className}">
+                        <span><strong>Lap ${laps.length - index}</strong></span>
+                        <div class="lap-times">
+                            <div class="lap-interval">${formatTime(lap.interval)}</div>
+                            <div class="lap-total">${formatTime(lap.time)}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
